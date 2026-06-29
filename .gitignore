@@ -1,0 +1,11 @@
+venv/
+uploads/
+DENEME_VERI_SETI/
+veri_seti_sesler/
+veri_seti_yuzler/
+__pycache__/
+*.pyc
+*.pyo
+*.wav
+.DS_Store
+Thumbs.db

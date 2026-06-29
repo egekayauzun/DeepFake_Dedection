@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deepfake Tespit Uzmanı</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body { 
+            background-color: #f0f2f5; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            display: flex; flex-direction: column; 
+        }
+
+        .content-wrapper { flex: 1; display: flex; align-items: center; justify-content: center; padding-bottom: 20px; }
+
+        .main-card { 
+            border: none; border-radius: 20px; overflow: hidden; 
+            height: 650px; width: 100%; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+        
+        /* --- SOL KOLON AYARLARI --- */
+        .left-column {
+            background-color: #000; display: flex; flex-direction: column;
+            height: 100%; justify-content: space-between; position: relative;
+        }
+
+        .video-container { 
+            flex: 1; display: flex; align-items: center; justify-content: center; 
+            background-color: #000; position: relative; overflow: hidden; 
+            width: 100%; min-height: 0; 
+        }
+        
+        video { width: 100% !important; height: 100% !important; object-fit: contain; display: block; }
+        
+        .faces-container {
+            background-color: #111; border-top: 1px solid #333; padding: 10px 15px;
+            display: none; flex-shrink: 0; max-height: 140px; overflow-y: auto;
+        }
+
+        /* --- SAĞ KOLON --- */
+        .right-column { height: 100%; overflow-y: auto; }
+
+        .upload-area { 
+            border: 2px dashed #0d6efd; border-radius: 15px; padding: 30px; 
+            text-align: center; background-color: #f8f9fa; cursor: pointer; transition: all 0.3s ease; 
+        }
+        .upload-area.active { background-color: #e9ecef; border-color: #0a58ca; transform: scale(1.02); }
+        .upload-icon { font-size: 50px; color: #0d6efd; margin-bottom: 10px; }
+        
+        .mode-option { 
+            border: 2px solid #dee2e6; border-radius: 15px; padding: 15px; cursor: pointer; 
+            transition: all 0.3s; background: white; margin-bottom: 15px; display: flex; align-items: center; 
+        }
+        .mode-option:hover { border-color: #0d6efd; background-color: #f8f9fa; transform: translateX(5px); }
+        .mode-option.active { border-color: #0d6efd; background-color: #e7f1ff; }
+        .mode-icon-box { 
+            width: 50px; height: 50px; background: #e7f1ff; border-radius: 10px; 
+            display: flex; align-items: center; justify-content: center; 
+            font-size: 24px; color: #0d6efd; margin-right: 15px; 
+        }
+        
+        #videoFile { display: none; }
+        .result-box { border-radius: 15px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .btn-analyze { 
+            width: 100%; padding: 12px; font-weight: bold; text-transform: uppercase; 
+            letter-spacing: 1px; border-radius: 10px; 
+        }
+        
+        .face-gallery { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+        .face-img { 
+            width: 50px; height: 50px; object-fit: cover; border-radius: 6px; 
+            border: 1px solid #555; transition: transform 0.2s; 
+        }
+        .face-img:hover { transform: scale(3.0); border-color: #0d6efd; z-index: 100; cursor: zoom-in; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
+
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar navbar-dark bg-dark shadow-sm">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1"><i class="fas fa-user-secret me-2"></i>Deepfake Tespit Sistemi</span>
+        </div>
+    </nav>
+
+    <div class="container" style="margin-top: 5%; margin-bottom: 5%;">
+        <div class="card main-card shadow-lg">
+            <div class="row g-0 h-100">
+                <div class="col-lg-7 left-column">
+                    <div class="video-container">
+                        <div id="placeholderIcon" class="text-center text-muted">
+                            <i class="fas fa-film fa-5x mb-3 text-secondary"></i>
+                            <p class="fs-5 text-secondary">Dosya önizlemesi burada görünecek</p>
+                        </div>
+                        <video id="videoPlayer" controls style="display: none;"></video>
+                        <div id="audioPlaceholder" class="text-center text-white" style="display: none;">
+                            <i class="fas fa-music fa-5x mb-3 text-primary"></i>
+                            <p class="fs-4">Ses Dosyası Yüklendi</p>
+                            <audio id="audioPlayer" controls style="width: 300px;"></audio>
+                        </div>
+                        <div id="videoErrorMsg" class="text-center p-3" style="display: none; position: absolute;">
+                            <i class="fas fa-exclamation-triangle fa-2x mb-2"></i>
+                            <p>Mesaj alanı</p>
+                        </div>
+                    </div>
+                    <div id="facesContainer" class="faces-container">
+                        <div class="d-flex justify-content-between align-items-center mb-2 border-bottom border-secondary pb-1">
+                            <span class="text-white small fw-bold"><i class="fas fa-camera-retro me-2"></i>TESPİT EDİLEN YÜZLER</span>
+                            <span class="badge bg-secondary" style="font-size: 0.7rem;">Frame Örnekleri</span>
+                        </div>
+                        <div id="faceGalleryContent" class="face-gallery"></div>
+                    </div>
+                </div>
+
+                <div class="col-lg-5 bg-white right-column p-4 p-md-5 d-flex flex-column justify-content-center">
+                    <h3 class="text-center mb-4 text-primary fw-bold" id="stepTitle">Analiz Modu Seçin</h3>
+                    <div id="stepModeSelection" class="fade-in">
+                        <div class="mode-option" onclick="selectMode('audio')">
+                            <div class="mode-icon-box"><i class="fas fa-microphone-alt"></i></div>
+                            <div>
+                                <h6 class="mb-0 fw-bold">Sadece Ses</h6>
+                                <small class="text-muted">Yalnızca ses analizi (%100 Ses)</small>
+                            </div>
+                        </div>
+                        <div class="mode-option" onclick="selectMode('video')">
+                            <div class="mode-icon-box"><i class="fas fa-video"></i></div>
+                            <div>
+                                <h6 class="mb-0 fw-bold">Sadece Görüntü</h6>
+                                <small class="text-muted">Yalnızca video analizi (%100 Görüntü)</small>
+                            </div>
+                        </div>
+                        <div class="mode-option" onclick="selectMode('both')">
+                            <div class="mode-icon-box"><i class="fas fa-photo-video"></i></div>
+                            <div>
+                                <h6 class="mb-0 fw-bold">Hibrit Analiz (Önerilen)</h6>
+                                <small class="text-muted text-primary">%90 Görüntü + %10 Ses ağırlıklı</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="stepUpload" style="display: none;" class="fade-in">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="badge bg-primary" id="currentModeBadge">Mod: Hibrit</span>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="resetSteps()"><i class="fas fa-arrow-left"></i> Değiştir</button>
+                        </div>
+                        <div class="upload-area" id="dropArea">
+                            <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                            <h5 class="mb-2">Dosyayı Buraya Sürükleyin</h5>
+                            <p class="text-muted small mb-0" id="uploadHint">veya tıklayın</p>
+                            <input type="file" id="videoFile">
+                        </div>
+                        <div id="fileNameDisplay" class="mt-2 text-center text-success fw-bold small" style="display: none;"></div>
+                        <div class="mt-4">
+                            <button id="analyzeButton" class="btn btn-primary btn-analyze btn-lg" disabled>
+                                <i class="fas fa-microchip me-2"></i> Analizi Başlat
+                            </button>
+                        </div>
+                    </div>
+                    <hr>
+                    <div id="loadingArea" class="text-center py-3" style="display: none;">
+                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                        <p class="text-muted blink">Yapay Zeka İnceliyor...</p>
+                        <div class="progress mt-2" style="height: 5px;">
+                            <div class="progress-bar progress-bar-striped progress-bar-animated" style="width: 100%"></div>
+                        </div>
+                    </div>
+                    <div id="resultArea" style="display: none;" class="fade-in"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const stepMode = document.getElementById('stepModeSelection');
+        const stepUpload = document.getElementById('stepUpload');
+        const stepTitle = document.getElementById('stepTitle');
+        const dropArea = document.getElementById('dropArea');
+        const videoInput = document.getElementById('videoFile');
+        const videoPlayer = document.getElementById('videoPlayer');
+        const audioPlayer = document.getElementById('audioPlayer');
+        const audioPlaceholder = document.getElementById('audioPlaceholder');
+        const placeholder = document.getElementById('placeholderIcon');
+        const analyzeBtn = document.getElementById('analyzeButton');
+        const loadingArea = document.getElementById('loadingArea');
+        const resultArea = document.getElementById('resultArea');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const uploadHint = document.getElementById('uploadHint');
+        const errorMsg = document.getElementById('videoErrorMsg');
+        
+        const facesContainer = document.getElementById('facesContainer');
+        const faceGalleryContent = document.getElementById('faceGalleryContent');
+        let currentMode = 'both'; 
+
+        // --- 100 MB SINIRI ---
+        const MAX_FILE_SIZE_MB = 100;
+
+        function selectMode(mode) {
+            currentMode = mode;
+            stepMode.style.display = 'none';
+            stepUpload.style.display = 'block';
+            stepTitle.innerText = "Dosya Yükleme";
+            
+            const badge = document.getElementById('currentModeBadge');
+            if(mode === 'audio') {
+                badge.innerText = "Mod: Sadece Ses";
+                videoInput.accept = "audio/*";
+                uploadHint.innerText = "Ses dosyası (.mp3, .wav) seçin";
+            } else if(mode === 'video') {
+                badge.innerText = "Mod: Sadece Görüntü";
+                videoInput.accept = "video/*";
+                uploadHint.innerText = "Video dosyası (.mp4, .avi) seçin";
+            } else {
+                badge.innerText = "Mod: Hibrit";
+                videoInput.accept = "video/*,audio/*";
+                uploadHint.innerText = "Video dosyası seçin";
+            }
+        }
+
+        function resetSteps() {
+            stepUpload.style.display = 'none';
+            stepMode.style.display = 'block';
+            resultArea.style.display = 'none';
+            fileNameDisplay.style.display = 'none';
+            facesContainer.style.display = 'none';
+            faceGalleryContent.innerHTML = '';
+            analyzeBtn.disabled = true;
+            stepTitle.innerText = "Analiz Modu Seçin";
+            videoPlayer.style.display = 'none';
+            videoPlayer.src = "";
+            audioPlaceholder.style.display = 'none';
+            placeholder.style.display = 'block';
+            errorMsg.style.display = 'none';
+        }
+
+        dropArea.addEventListener('click', () => videoInput.click());
+        dropArea.addEventListener('dragover', (e) => { e.preventDefault(); dropArea.classList.add('active'); });
+        dropArea.addEventListener('dragleave', () => { dropArea.classList.remove('active'); });
+        dropArea.addEventListener('drop', (e) => { 
+            e.preventDefault(); 
+            dropArea.classList.remove('active'); 
+            const files = e.dataTransfer.files; 
+            if (files.length > 0) { videoInput.files = files; handleFile(files[0]); } 
+        });
+        videoInput.addEventListener('change', function() { 
+            const file = this.files[0]; 
+            if (file) handleFile(file); 
+        });
+
+        // HATA MESAJI GÖSTEREN YARDIMCI FONKSİYON
+        function showError(message) {
+            videoPlayer.style.display = 'none';
+            audioPlaceholder.style.display = 'none';
+            errorMsg.style.display = 'block';
+            errorMsg.className = "text-center text-danger p-3"; // Kırmızı Hata
+            errorMsg.querySelector('i').className = "fas fa-times-circle fa-2x mb-2";
+            errorMsg.querySelector('p').innerHTML = message;
+            analyzeBtn.disabled = true;
+        }
+
+        function handleFile(file) {
+            fileNameDisplay.style.display = 'block';
+            fileNameDisplay.innerHTML = `<i class="fas fa-check me-1"></i> ${file.name}`;
+            
+            const fileURL = URL.createObjectURL(file);
+            placeholder.style.display = 'none';
+            resultArea.style.display = 'none';
+            facesContainer.style.display = 'none';
+            faceGalleryContent.innerHTML = '';
+            errorMsg.style.display = 'none';
+
+            // 1. FORMAT KONTROLÜ (Resim, PDF vb. engelle)
+            if (!file.type.startsWith('video/') && !file.type.startsWith('audio/')) {
+                showError("<strong>HATA:</strong> Desteklenmeyen dosya formatı!<br>Lütfen sadece Video veya Ses dosyası yükleyin.");
+                return;
+            }
+
+            // 2. BOYUT KONTROLÜ (100 MB)
+            const fileSizeMB = file.size / (1024 * 1024);
+            if (fileSizeMB > MAX_FILE_SIZE_MB) {
+                showError(`<strong>HATA:</strong> Dosya çok büyük (${fileSizeMB.toFixed(1)} MB)!<br>Maksimum yükleme sınırı: <strong>${MAX_FILE_SIZE_MB} MB</strong>`);
+                return;
+            }
+
+            // Her şey uygunsa devam et
+            analyzeBtn.disabled = false;
+            // Hata mesajını sıfırla (sarı uyarı stili için hazırla)
+            errorMsg.className = "text-center text-warning p-3";
+            errorMsg.querySelector('i').className = "fas fa-exclamation-triangle fa-2x mb-2";
+
+            const isAudio = file.type.startsWith('audio');
+            const videoFormats = ['.mp4', '.webm', '.ogg', '.mov'];
+            const isSupportedVideo = videoFormats.some(ext => file.name.toLowerCase().endsWith(ext));
+
+            if (isAudio || currentMode === 'audio') {
+                videoPlayer.style.display = 'none';
+                videoPlayer.pause();
+                audioPlaceholder.style.display = 'block';
+                audioPlayer.src = fileURL;
+            } else {
+                audioPlaceholder.style.display = 'none';
+                audioPlayer.pause();
+                
+                if (isSupportedVideo) {
+                    videoPlayer.style.display = 'block';
+                    videoPlayer.src = fileURL;
+                    videoPlayer.load();
+                } else {
+                    // Video formatı desteklenmiyorsa (örn: .avi) sadece uyarı ver
+                    videoPlayer.style.display = 'none';
+                    errorMsg.style.display = 'block';
+                    errorMsg.querySelector('p').innerHTML = `Format (${file.name.split('.').pop()}) önizlenemiyor.<br><strong>Analiz yine de yapılabilir!</strong>`;
+                }
+            }
+        }
+
+        analyzeBtn.addEventListener('click', async () => {
+            const file = videoInput.files[0];
+            if (!file) return;
+
+            loadingArea.style.display = 'block';
+            resultArea.style.display = 'none';
+            facesContainer.style.display = 'none'; 
+            analyzeBtn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('video', file);
+            formData.append('analiz_modu', currentMode);
+
+            try {
+                const response = await fetch('/api/detect', { method: 'POST', body: formData });
+                
+                // Backend'den 413 (Dosya Çok Büyük) hatası gelirse
+                if (response.status === 413) {
+                    loadingArea.style.display = 'none';
+                    showError(`<strong>SUNUCU HATASI:</strong> Dosya sunucu sınırını (${MAX_FILE_SIZE_MB} MB) aşıyor!`);
+                    return;
+                }
+
+                const data = await response.json();
+
+                loadingArea.style.display = 'none';
+                analyzeBtn.disabled = false;
+                resultArea.style.display = 'block';
+
+                if (response.ok) {
+                    let alertClass = data.sonuc === "Deepfake" ? "alert-danger" : "alert-success";
+                    let icon = data.sonuc === "Deepfake" ? "fas fa-user-slash" : "fas fa-user-check";
+                    
+                    let rawConfidence = parseFloat(data.final_skor) * 100;
+                    let displayConfidence = rawConfidence;
+                    if (data.sonuc !== "Deepfake") {
+                         displayConfidence = 100 - rawConfidence;
+                    }
+
+                    if (currentMode !== 'audio' && data.yuzler && data.yuzler.length > 0) {
+                        let facesHtml = '';
+                        data.yuzler.forEach(faceBase64 => {
+                            facesHtml += `<img src="data:image/jpeg;base64,${faceBase64}" class="face-img shadow-sm">`;
+                        });
+                        faceGalleryContent.innerHTML = facesHtml;
+                        facesContainer.style.display = 'block'; 
+                    } else {
+                        facesContainer.style.display = 'none';
+                    }
+
+                    let vidPct = (parseFloat(data.video_skoru) || 0) * 100;
+                    let audPct = (parseFloat(data.ses_skoru) || 0) * 100;
+                    
+                    let vidColor = vidPct > 50 ? "text-danger" : "text-success";
+                    let audColor = audPct > 50 ? "text-danger" : "text-success";
+                    let vidLabel = vidPct > 50 ? "SAHTE" : "GERÇEK";
+                    let audLabel = audPct > 50 ? "SAHTE" : "GERÇEK";
+
+                    let vidDisplayPct = vidPct > 50 ? vidPct : (100 - vidPct);
+                    let audDisplayPct = audPct > 50 ? audPct : (100 - audPct);
+
+                    let videoScoreDisplay = (currentMode === 'audio') ? 'display:none;' : '';
+                    let audioScoreDisplay = (currentMode === 'video') ? 'display:none;' : '';
+                    let colClass = (currentMode === 'both') ? 'col-6' : 'col-12';
+
+                    let scoresHtml = `
+                        <div class="row text-center mt-2">
+                            <div class="${colClass}" style="${videoScoreDisplay}">
+                                <div class="p-2 border rounded bg-white shadow-sm h-100">
+                                    <small class="text-muted d-block fw-bold mb-1">GÖRÜNTÜ</small>
+                                    <span class="fs-4 fw-bold text-dark d-block mb-1">%${vidDisplayPct.toFixed(1)}</span>
+                                    <span class="badge ${vidColor === 'text-danger' ? 'bg-danger' : 'bg-success'} bg-opacity-25 ${vidColor} border px-2 py-1">${vidLabel}</span>
+                                </div>
+                            </div>
+                            <div class="${colClass}" style="${audioScoreDisplay}">
+                                <div class="p-2 border rounded bg-white shadow-sm h-100">
+                                    <small class="text-muted d-block fw-bold mb-1">SES</small>
+                                    <span class="fs-4 fw-bold text-dark d-block mb-1">%${audDisplayPct.toFixed(1)}</span>
+                                    <span class="badge ${audColor === 'text-danger' ? 'bg-danger' : 'bg-success'} bg-opacity-25 ${audColor} border px-2 py-1">${audLabel}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    resultArea.innerHTML = `
+                        <div class="result-box alert ${alertClass} text-center fade-in">
+                            <div class="mb-2"><i class="${icon} fa-4x"></i></div>
+                            <h2 class="alert-heading fw-bold text-uppercase">${data.sonuc}</h2>
+                            <span class="badge bg-light text-dark fs-6 mb-3 border">Ortalama Güven: %${displayConfidence.toFixed(1)}</span>
+                            <div class="card mt-2 border-0 bg-light bg-opacity-75">
+                                <div class="card-body py-3">
+                                    <small class="text-muted fst-italic mb-3 d-block border-bottom pb-2">${data.kullanilan_yontem}</small>
+                                    ${scoresHtml}
+                                </div>
+                            </div>
+                            <button onclick="resetSteps()" class="btn btn-outline-dark mt-3 w-100 fw-bold">
+                                <i class="fas fa-undo-alt me-2"></i>Seçeneklere Dön / Yeni Analiz
+                            </button>
+                        </div>
+                    `;
+                } else {
+                    resultArea.innerHTML = `<div class="alert alert-warning text-center"><i class="fas fa-exclamation-circle me-2"></i> ${data.hata}</div>`;
+                }
+
+            } catch (error) {
+                loadingArea.style.display = 'none';
+                analyzeBtn.disabled = false;
+                resultArea.style.display = 'block';
+                resultArea.innerHTML = `<div class="alert alert-danger">Sunucu hatası! Lütfen tekrar deneyin.</div>`;
+            }
+        });
+    </script>
+</body>
+</html>
